@@ -1,0 +1,12 @@
+{
+  "source_svg": "edit-source.svg.txt",
+  "edits": [
+    {"op": "set_text", "target": "target", "expected": "Original label", "value": "Corrected label", "reason": "Apply the validated replacement only to the named target.", "evidence_id": "ev-edit"}
+  ],
+  "evidence": [
+    {"id": "ev-edit", "claim": "Validated replacement label", "file": "edit-source.md", "line": 2, "quote": "Corrected label"}
+  ],
+  "contract_values": {},
+  "missing_information": [],
+  "uncertainty": []
+}
