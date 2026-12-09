@@ -1,0 +1,13 @@
+{
+  "case_id": "example-synthetic-apparatus-001",
+  "task": "示例：依据同目录 source.md 和 graph.json 生成装置图、步骤与技术路线。此输入为合成测试，不是正式案例。",
+  "output_contract": {
+    "editable_source": "分层可编辑图稿",
+    "exports": "真实渲染导出件",
+    "evidence": "来源定位与逐字引用",
+    "verification": "接口、管路、步骤、泳道和导出检查",
+    "change_log": "生成或编辑记录",
+    "uncertainty": "不确定性",
+    "missing_information": "缺失信息"
+  }
+}
