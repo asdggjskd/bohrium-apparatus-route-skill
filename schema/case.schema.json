@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Case input conventions",
+  "type": "object",
+  "required": ["case_id", "output_contract"],
+  "properties": {
+    "case_id": {"type": "string"},
+    "output_contract": {"description": "Original object, field list, or JSON-schema properties; every field is mirrored at result.json root."},
+    "task": {"type": ["string", "object"]},
+    "graph": {"type": "object", "description": "Optional embedded structured graph; normally the agent supplies /app/work/graph.json."}
+  }
+}
