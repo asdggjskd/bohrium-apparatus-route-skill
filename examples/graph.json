@@ -1,0 +1,65 @@
+{
+  "title": "示例：合成膜过滤装置与技术路线",
+  "canvas": {"width": 1450, "background": "#ffffff"},
+  "parts": [
+    {"id": "feed", "name": "进料罐", "kind": "tank", "evidence_id": "ev-feed", "interfaces": [
+      {"id": "out", "side": "right", "offset": 42},
+      {"id": "return_in", "side": "top", "offset": 88}
+    ]},
+    {"id": "pump", "name": "泵", "kind": "pump", "evidence_id": "ev-pump", "interfaces": [
+      {"id": "in", "side": "left", "offset": 42},
+      {"id": "out", "side": "right", "offset": 42}
+    ]},
+    {"id": "membrane", "name": "膜组件", "kind": "membrane_unit", "evidence_id": "ev-membrane", "interfaces": [
+      {"id": "in", "side": "left", "offset": 42},
+      {"id": "retentate_out", "side": "right", "offset": 42},
+      {"id": "permeate_out", "side": "bottom", "offset": 58},
+      {"id": "drain_out", "side": "bottom", "offset": 122}
+    ]},
+    {"id": "permeate", "name": "透过液收集器", "kind": "collection_outlet", "terminal": true, "evidence_id": "ev-permeate", "interfaces": [
+      {"id": "in", "side": "top", "offset": 88}
+    ]},
+    {"id": "waste", "name": "废液收集器", "kind": "waste_outlet", "terminal": true, "evidence_id": "ev-waste", "interfaces": [
+      {"id": "in", "side": "top", "offset": 88}
+    ]}
+  ],
+  "pipes": [
+    {"id": "p-feed", "from": "feed.out", "to": "pump.in", "medium": "料液", "role": "feed", "arrow": "forward", "direction_reviewed": true, "evidence_id": "ev-feed"},
+    {"id": "p-pump", "from": "pump.out", "to": "membrane.in", "medium": "料液", "role": "process", "arrow": "forward", "direction_reviewed": true, "evidence_id": "ev-pump"},
+    {"id": "p-recycle", "from": "membrane.retentate_out", "to": "feed.return_in", "medium": "截留液回流", "role": "recycle", "arrow": "forward", "direction_reviewed": true, "evidence_id": "ev-recycle"},
+    {"id": "p-permeate", "from": "membrane.permeate_out", "to": "permeate.in", "medium": "透过液", "role": "process", "arrow": "forward", "direction_reviewed": true, "evidence_id": "ev-permeate"},
+    {"id": "p-waste", "from": "membrane.drain_out", "to": "waste.in", "medium": "废液", "role": "waste", "arrow": "forward", "direction_reviewed": true, "evidence_id": "ev-waste"}
+  ],
+  "steps": [
+    {"text": "将料液加入进料罐。", "evidence_id": "ev-step-1", "part_ids": ["feed"]},
+    {"text": "启动泵，使料液进入膜组件。", "evidence_id": "ev-step-2", "part_ids": ["pump", "membrane"], "pipe_ids": ["p-feed", "p-pump"]},
+    {"text": "收集透过液，并从专用出口排出废液。", "evidence_id": "ev-step-3", "part_ids": ["permeate", "waste"], "pipe_ids": ["p-permeate", "p-waste"]}
+  ],
+  "route": {
+    "phases": [
+      {"id": "prepare", "name": "阶段一：准备", "goal": "确认装配关系", "goal_evidence_id": "ev-phase-1", "milestone": "接口核对完成", "milestone_evidence_id": "ev-phase-1", "evidence_id": "ev-phase-1", "methods": [{"id": "check", "text": "检查接口", "evidence_id": "ev-phase-1"}], "outputs": [{"id": "assembly", "text": "已确认的装配关系", "evidence_id": "ev-phase-1"}]},
+      {"id": "separate", "name": "阶段二：分离", "goal": "形成截留液和透过液", "goal_evidence_id": "ev-phase-2", "milestone": "流向核对完成", "milestone_evidence_id": "ev-phase-2", "evidence_id": "ev-phase-2", "methods": [{"id": "filter", "text": "运行膜过滤", "evidence_id": "ev-phase-2"}], "outputs": [{"id": "fractions", "text": "截留液和透过液", "evidence_id": "ev-phase-2"}]},
+      {"id": "collect", "name": "阶段三：收集", "goal": "完成分流收集与记录", "goal_evidence_id": "ev-phase-3", "milestone": "物料闭合核对完成", "milestone_evidence_id": "ev-phase-3", "evidence_id": "ev-phase-3", "methods": [{"id": "split", "text": "分流收集", "evidence_id": "ev-phase-3"}], "outputs": [{"id": "records", "text": "透过液样品和废液记录", "evidence_id": "ev-phase-3"}]}
+    ],
+    "dependencies": [
+      {"id": "dep-assembly-filter", "from": "assembly", "to": "filter", "label": "装配确认后运行", "evidence_id": "ev-phase-2"}
+    ]
+  },
+  "evidence": [
+    {"id": "ev-feed", "claim": "进料罐与泵的进料连接", "file": "source.md", "line": 5, "quote": "进料罐存放料液，出料口连接泵入口。"},
+    {"id": "ev-pump", "claim": "泵出口连接膜组件", "file": "source.md", "line": 6, "quote": "泵出口连接膜组件进料口。"},
+    {"id": "ev-membrane", "claim": "膜组件具有进料接口", "file": "source.md", "line": 6, "quote": "泵出口连接膜组件进料口。"},
+    {"id": "ev-recycle", "claim": "截留液经专用接口回流", "file": "source.md", "line": 7, "quote": "膜组件截留液出口经专用回流口返回进料罐。"},
+    {"id": "ev-permeate", "claim": "透过液进入专门收集器", "file": "source.md", "line": 8, "quote": "膜组件透过液出口连接透过液收集器。"},
+    {"id": "ev-waste", "claim": "废液经专用出口进入废液收集器", "file": "source.md", "line": 9, "quote": "膜组件专用排废口连接废液收集器。"},
+    {"id": "ev-step-1", "claim": "第一步加入料液", "file": "source.md", "line": 11, "quote": "将料液加入进料罐。"},
+    {"id": "ev-step-2", "claim": "第二步启动泵", "file": "source.md", "line": 12, "quote": "启动泵，使料液进入膜组件。"},
+    {"id": "ev-step-3", "claim": "第三步收集并排废", "file": "source.md", "line": 13, "quote": "收集透过液，并从专用出口排出废液。"},
+    {"id": "ev-phase-1", "claim": "准备阶段的方法、产出和里程碑", "file": "source.md", "line": 15, "quote": "阶段一为准备，方法是检查接口，产出为已确认的装配关系，里程碑为接口核对完成。"},
+    {"id": "ev-phase-2", "claim": "分离阶段的方法、产出和里程碑", "file": "source.md", "line": 16, "quote": "阶段二为分离，方法是运行膜过滤，产出为截留液和透过液，里程碑为流向核对完成。"},
+    {"id": "ev-phase-3", "claim": "收集阶段的方法、产出和里程碑", "file": "source.md", "line": 17, "quote": "阶段三为收集，方法是分流收集，产出为透过液样品和废液记录，里程碑为物料闭合核对完成。"}
+  ],
+  "contract_values": {},
+  "missing_information": [],
+  "uncertainty": [{"reason": "本图使用合成示例，仅验证程序，不代表真实实验条件。"}]
+}
