@@ -1,0 +1,17 @@
+{
+  "margin": 48,
+  "stub_length": 18,
+  "obstacle_margin": 7,
+  "turn_penalty": 16,
+  "router_max_states": 180000,
+  "grid": 10,
+  "background": "#ffffff",
+  "palette": {
+    "process": "#334155",
+    "feed": "#2563eb",
+    "recycle": "#0f766e",
+    "waste": "#c2410c",
+    "energy": "#a16207",
+    "information": "#7e22ce"
+  }
+}
