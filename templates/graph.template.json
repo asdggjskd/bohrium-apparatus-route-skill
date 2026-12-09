@@ -1,0 +1,14 @@
+{
+  "title": "示例模板：以来源题名替换",
+  "canvas": {"width": 1400, "background": "#ffffff"},
+  "parts": [],
+  "pipes": [],
+  "steps": [],
+  "route": {"phases": [], "dependencies": []},
+  "evidence": [],
+  "contract_values": {},
+  "missing_information": [],
+  "uncertainty": [],
+  "change_log": [],
+  "_usage": "示例语法模板。仅填写实际来源支持的实体与关系；接口使用 part.interface，管路端点使用 part_id.interface_id。"
+}
