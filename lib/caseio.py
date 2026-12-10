@@ -34,6 +34,8 @@ def _contract_keys(contract: Any) -> list[str]:
         return list(contract["fields"])
     if isinstance(contract.get("fields"), list):
         return _contract_keys(contract["fields"])
+    if isinstance(contract.get("required"), list) and all(isinstance(item, str) for item in contract["required"]):
+        return list(dict.fromkeys(contract["required"]))
     for nested in ("output_contract", "contract", "outputs"):
         if nested in contract and isinstance(contract[nested], (dict, list)):
             return _contract_keys(contract[nested])
@@ -143,7 +145,7 @@ def load_case(case_path: str | Path) -> dict[str, Any]:
 
 def resolve_input_file(locator: str | Path, base_dir: Path) -> Path | None:
     path = Path(locator)
-    candidates = [path] if path.is_absolute() else [base_dir / path, Path("/input") / path]
+    candidates = [path] if path.is_absolute() else [base_dir / path, Path("/input") / path, Path("/app/work") / path]
     for candidate in candidates:
         try:
             if candidate.is_file():

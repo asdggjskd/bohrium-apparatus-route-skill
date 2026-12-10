@@ -10,5 +10,6 @@
   "missing_information": [],
   "uncertainty": [],
   "change_log": [],
+  "_two_pass": "第一遍生成并打开figure.png，再将manifest.json中当前PNG的sha256及source_consistency/direction/labels/layout观察写入visual_review，随后重跑。",
   "_usage": "示例语法模板。仅填写实际来源支持的实体与关系；接口使用 part.interface，管路端点使用 part_id.interface_id。"
 }

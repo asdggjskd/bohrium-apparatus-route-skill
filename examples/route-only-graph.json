@@ -1,0 +1,31 @@
+{
+  "title": "Synthetic route-only example",
+  "canvas": {"width": 1250, "background": "#ffffff"},
+  "parts": [],
+  "pipes": [],
+  "steps": [
+    {"text": "Prepare the sample.", "evidence_id": "ev-step-1"},
+    {"text": "Validate the separated fractions.", "evidence_id": "ev-step-2"}
+  ],
+  "route": {
+    "phases": [
+      {"id": "phase-1", "name": "Phase 1: preparation", "goal": "Prepare the sample", "methods": [{"id": "m1", "text": "Sample preparation", "evidence_id": "ev-p1"}], "outputs": [{"id": "o1", "text": "Readiness record", "evidence_id": "ev-p1"}], "milestone": "Readiness recorded", "evidence_id": "ev-p1"},
+      {"id": "phase-2", "name": "Phase 2: separation", "goal": "Separate the sample", "methods": [{"id": "m2", "text": "Separation", "evidence_id": "ev-p2"}], "outputs": [{"id": "o2", "text": "Separated fractions", "evidence_id": "ev-p2"}], "milestone": "Fractions recorded", "evidence_id": "ev-p2"},
+      {"id": "phase-3", "name": "Phase 3: validation", "goal": "Validate the fractions", "methods": [{"id": "m3", "text": "Fraction validation", "evidence_id": "ev-p3"}], "outputs": [{"id": "o3", "text": "Milestone record", "evidence_id": "ev-p3"}], "milestone": "Validation milestone recorded", "evidence_id": "ev-p3"}
+    ],
+    "dependencies": [
+      {"id": "d1", "from": "phase-1", "to": "phase-2", "label": "readiness recorded", "evidence_id": "ev-p1"},
+      {"id": "d2", "from": "phase-2", "to": "phase-3", "label": "fractions recorded", "evidence_id": "ev-p2"}
+    ]
+  },
+  "evidence": [
+    {"id": "ev-p1", "claim": "Phase 1 prepares the sample and records readiness", "file": "route-only-source.md", "line": 2, "quote": "Phase 1 prepares the sample and records readiness."},
+    {"id": "ev-p2", "claim": "Phase 2 separates the sample and records separated fractions", "file": "route-only-source.md", "line": 3, "quote": "Phase 2 separates the sample and records separated fractions."},
+    {"id": "ev-p3", "claim": "Phase 3 validates the fractions and records the milestone", "file": "route-only-source.md", "line": 4, "quote": "Phase 3 validates the fractions and records the milestone."},
+    {"id": "ev-step-1", "claim": "Sample preparation step", "file": "route-only-source.md", "line": 5, "quote": "Prepare the sample."},
+    {"id": "ev-step-2", "claim": "Fraction validation step", "file": "route-only-source.md", "line": 6, "quote": "Validate the separated fractions."}
+  ],
+  "contract_values": {},
+  "missing_information": [],
+  "uncertainty": []
+}

@@ -1,0 +1,13 @@
+{
+  "case_id": "synthetic-route-only-v2",
+  "task": "Draw only the technical route and its numbered procedure from route-only-source.md.",
+  "output_contract": {
+    "editable_source": "Layered editable SVG",
+    "exports": "Real PDF and PNG",
+    "route_json": "Structured route",
+    "steps_md": "Numbered procedure",
+    "sources": "Verified evidence",
+    "main_result": "Summary",
+    "visual_review_file": "Current-preview review"
+  }
+}
