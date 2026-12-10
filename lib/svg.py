@@ -46,6 +46,17 @@ def _positive(value: Any, default: float, minimum: float = 1.0) -> float:
     return max(minimum, _finite(value, default))
 
 
+_SYMBOL_TOKENS = ("pump", "valve", "heater", "preheat", "furnace", "oven", "condenser", "exchanger",
+                  "cooler", "chiller", "collection", "waste", "bottle", "flask", "receiver",
+                  "reactor", "column", "bed", "tank", "vessel", "storage", "separator", "drum",
+                  "reservoir", "membrane", "filter")
+
+
+def _symbolizable(kind: str) -> bool:
+    k = str(kind).lower()
+    return any(t in k for t in _SYMBOL_TOKENS)
+
+
 def _fmt(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
@@ -855,6 +866,9 @@ class Renderer:
             natural_height = max(82, 28 + len(name_lines) * self.metrics.line_height(15) +
                                  len(kind_lines) * self.metrics.line_height(10),
                                  28 + side_count * 25)
+            if _symbolizable(part["kind"]):
+                natural_height = max(natural_height, 28 + len(name_lines) * self.metrics.line_height(15) +
+                                     len(kind_lines) * self.metrics.line_height(10) + 46)
             height = _positive(part.get("h"), natural_height, 36)
             part["w"], part["h"] = width, height
             part["explicit_w"], part["explicit_h"] = explicit_w, explicit_h
@@ -1378,6 +1392,12 @@ class Renderer:
             b.text("layer-parts", f"part-{part['id']}-kind", part["x"] + part["w"] / 2,
                    name_top + name_height + 4, kind_lines, 10, "#64748b", "middle", "normal",
                    "part_kind", part["id"], part.get("evidence_id"))
+            kind_bottom = name_top + name_height + 4 + len(kind_lines) * self.metrics.line_height(10)
+            avail = (part["y"] + part["h"] - 8) - (kind_bottom + 4)
+            if avail >= 26:
+                r = min(15, avail / 2 - 2, part["w"] / 4.5)
+                if r >= 8:
+                    self._draw_symbol(b, part, part["x"] + part["w"] / 2, kind_bottom + 4 + avail / 2, r)
             if part.get("standalone"):
                 b.text("layer-parts", f"part-{part['id']}-standalone", part["x"] + part["w"] - 8,
                        part["y"] + 4, ["standalone"], 8.5, "#64748b", "end", "normal",
@@ -1427,6 +1447,51 @@ class Renderer:
         for pipe in self.pipes:
             self._pipe_label(pipe, apparatus)
         self._render_legend(legend_y, width)
+
+    def _draw_symbol(self, b: "SVGBuilder", part: dict[str, Any], cx: float, cy: float, r: float) -> None:
+        """Draw a small standard apparatus pictogram in the part's existing blank area.
+        Never changes layout; unknown kinds keep the plain box."""
+        kind = part["kind"].lower()
+        pid, ev = part["id"], part.get("evidence_id")
+        stroke, fill = "#1e40af", "#eff6ff"
+        base = f"symbol-{pid}"
+        counter = [0]
+
+        def nid(tag: str) -> str:
+            counter[0] += 1
+            return f"{base}-{tag}{counter[0]}"
+
+        def rect(box: dict[str, float], f: str = fill) -> None:
+            b.rect("layer-parts", nid("r"), box, f, stroke, 1.3, 2, "part_symbol", pid, ev)
+
+        def line(a: Sequence[float], bb: Sequence[float], w: float = 1.2) -> None:
+            b.line("layer-parts", nid("l"), a, bb, stroke, w, "part_symbol", pid, ev)
+
+        def path(points: list[tuple[float, float]], w: float = 1.3) -> None:
+            b.path("layer-parts", nid("p"), points, stroke, w, object_type="part_symbol", object_id=pid, evidence_id=ev)
+
+        if "pump" in kind:
+            b.circle("layer-parts", nid("c"), cx, cy, r * 0.92, fill, stroke, "part_symbol", pid, ev)
+            path([(cx - r * 0.34, cy - r * 0.46), (cx + r * 0.56, cy), (cx - r * 0.34, cy + r * 0.46), (cx - r * 0.34, cy - r * 0.46)])
+        elif "valve" in kind:
+            path([(cx - r, cy - r * 0.6), (cx - r, cy + r * 0.6), (cx, cy), (cx - r, cy - r * 0.6)])
+            path([(cx + r, cy - r * 0.6), (cx + r, cy + r * 0.6), (cx, cy), (cx + r, cy - r * 0.6)])
+        elif any(t in kind for t in ("heater", "preheat", "furnace", "oven")):
+            rect(_rect(cx - r, cy - r * 0.7, 2 * r, 1.4 * r))
+            path([(cx - r * 0.7 + i * (r * 1.4 / 6), cy + (r * 0.28 if i % 2 else -r * 0.28)) for i in range(7)])
+        elif any(t in kind for t in ("condenser", "exchanger", "cooler", "chiller")):
+            rect(_rect(cx - r, cy - r * 0.7, 2 * r, 1.4 * r))
+            path([(cx - r * 0.6, cy - r * 0.4), (cx + r * 0.6, cy - r * 0.4), (cx - r * 0.6, cy + r * 0.4), (cx + r * 0.6, cy + r * 0.4)])
+        elif any(t in kind for t in ("collection", "waste", "bottle", "flask", "receiver")):
+            rect(_rect(cx - r * 0.85, cy - r * 0.2, 1.7 * r, r * 1.05))
+            rect(_rect(cx - r * 0.28, cy - r * 0.95, r * 0.56, r * 0.78), "#ffffff")
+        elif any(t in kind for t in ("reactor", "column", "bed")):
+            rect(_rect(cx - r * 0.72, cy - r, 1.44 * r, 2 * r))
+            line((cx - r * 0.72, cy - r * 0.2), (cx + r * 0.72, cy + r * 0.2))
+            line((cx - r * 0.72, cy + r * 0.2), (cx + r * 0.72, cy + r * 0.6))
+        elif any(t in kind for t in ("tank", "vessel", "storage", "separator", "drum", "reservoir", "membrane", "filter")):
+            rect(_rect(cx - r * 0.72, cy - r, 1.44 * r, 2 * r))
+            line((cx - r * 0.72, cy + r * 0.25), (cx + r * 0.72, cy + r * 0.25))
 
     def _render_steps(self, box: dict[str, float]) -> None:
         b = self.builder
