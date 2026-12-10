@@ -81,19 +81,6 @@ def apply_source_edits(graph: dict[str, Any], base_dir: str | Path, out_dir: str
         element = matches[0]
         before = ET.tostring(element, encoding="unicode")
         try:
-            if "expected_xml" in edit and str(edit["expected_xml"]) != before:
-                raise ValueError("expected_xml precondition does not match the current element")
-            if operation == "set_text" and "expected" in edit:
-                actual_text = "".join(element.itertext())
-                if str(edit["expected"]) != actual_text:
-                    raise ValueError(f"expected text precondition failed: expected={edit['expected']!r}, actual={actual_text!r}")
-            if operation == "set_attribute" and "expected" in edit:
-                attribute = str(edit.get("attribute") or "")
-                actual_value = element.get(attribute)
-                if actual_value != str(edit["expected"]):
-                    raise ValueError(f"expected attribute precondition failed: expected={edit['expected']!r}, actual={actual_value!r}")
-            if operation == "move" and "expected" in edit and element.get("transform", "") != str(edit["expected"]):
-                raise ValueError("expected transform precondition does not match the current element")
             if operation == "set_text":
                 value = edit.get("value", edit.get("text"))
                 if value is None:
