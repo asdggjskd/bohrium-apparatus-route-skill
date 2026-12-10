@@ -22,7 +22,6 @@ from lib.export import export_figure  # noqa: E402
 from lib.fonts import check_coverage, discover_font  # noqa: E402
 from lib.inventory import inventory_sources  # noqa: E402
 from lib.probe import probe_environment  # noqa: E402
-from lib.review import verify_visual_review  # noqa: E402
 from lib.source_edit import apply_source_edits  # noqa: E402
 from lib.svg import render_figure  # noqa: E402
 from lib.verify import verify_edit, verify_graph, write_verification  # noqa: E402
@@ -46,8 +45,7 @@ FILE_ALIASES = {
     "validation_report": "verification_summary.json", "verification_summary": "verification_summary.json",
     "verification_summary_file": "verification_summary.json",
     "edit_report_file": "edit_report.json", "change_log_file": "change_log.json",
-    "visual_review_file": "visual_review.json", "source_inventory_file": "source_inventory.json",
-    "original_source": "source_original.svg",
+    "source_inventory_file": "source_inventory.json", "original_source": "source_original.svg",
 }
 
 
@@ -165,8 +163,8 @@ def alias_value(key: str, result: dict[str, Any], out: Path) -> Any:
         "sources": result.get("evidence"), "source_records": result.get("evidence"),
         "main_result": result.get("main_result"), "result": result.get("main_result"),
         "render_record": result.get("render_record"), "edit_report": result.get("edit_report"),
-        "visual_review": result.get("visual_review"), "source_inventory": result.get("source_inventory"),
-        "validation": result.get("verification"), "uncertainty": result.get("uncertainty"),
+        "source_inventory": result.get("source_inventory"), "validation": result.get("verification"),
+        "uncertainty": result.get("uncertainty"),
         "status": result.get("case_status"), "ok": result.get("case_status") == "complete",
     }
     return aliases.get(key)
@@ -275,9 +273,6 @@ def main(argv: list[str] | None = None) -> int:
         try:
             inventory = inventory_sources(data["base_dir"], out)
             result["source_inventory"] = inventory.get("summary", {})
-            if inventory.get("summary", {}).get("warning_count"):
-                pre_checks.append({"check": "source inventory metadata", "result": "warning", "critical": False,
-                                   "detail": "Some optional file metadata could not be read; see source_inventory.json."})
         except Exception as exc:
             pre_checks.append({"check": "source inventory", "result": "warning", "critical": False,
                                "detail": f"Inventory failed without stopping source reading: {exc}"})
@@ -335,36 +330,19 @@ def main(argv: list[str] | None = None) -> int:
             export = export_figure(out / "figure.svg", out)
             checks = verify_graph(normalized, export, evidence_report, out)
             result["render_record"] = normalized.get("render_record")
-            result["data_files"] = ["parts.json", "pipes.json", "steps.json", "steps.md", "route.json",
-                                    "element_map.json", "render_record.json"]
-            counts = {"parts": len(normalized.get("parts") or []), "pipes": len(normalized.get("pipes") or []),
-                      "steps": len(normalized.get("steps") or []),
-                      "route_phases": len((normalized.get("route") or {}).get("phases") or [])}
-            result["main_result"] = {"editable_figure": "figure.svg", "graph": "graph.json", **counts,
-                                     "exports": ["figure.svg", "figure.pdf", "figure.png"],
-                                     "summary": f"Generated one layered editable figure with {counts['parts']} parts, {counts['pipes']} directed pipes, {counts['steps']} continuously numbered steps, and {counts['route_phases']} route phases.",
-                                     "how_to_edit": "Edit graph.json and rerun the same command, or use source_svg plus ID-addressed edits for a supplied SVG. See element_map.json for stable object IDs."}
+            result["data_files"] = ["parts.json", "pipes.json", "steps.json", "route.json"]
+            result["main_result"] = {"editable_figure": "figure.svg", "graph": "graph.json",
+                                     "parts": len(normalized.get("parts") or []), "pipes": len(normalized.get("pipes") or []),
+                                     "steps": len(normalized.get("steps") or []),
+                                     "route_phases": len((normalized.get("route") or {}).get("phases") or [])}
             result["change_log"] = as_records(graph.get("change_log"), "change") + [
                 {"file": "figure.svg", "change": "Generated layered SVG, orthogonal pipes, continuous steps and phase swimlanes from the same normalized graph.",
                  "reason": "Deterministic rendering preserves shared identifiers and source evidence."}
             ]
-        if graph.get("source_svg") is None:
-            write_json(out / "change_log.json", result["change_log"])
-            result["data_files"].append("change_log.json")
-        result["data_files"] = list(dict.fromkeys((result.get("data_files") or []) + [
-            "graph.json", "evidence.json", "evidence_report.json", "source_inventory.json",
-            "font_record.json", "verification_summary.json", "visual_review.json",
-        ] + (["edit_report.json", "change_log.json", "source_original.svg"] if graph.get("source_svg") is not None else [])))
-        visual_check, visual_record = verify_visual_review(graph, out)
-        checks.append(visual_check)
-        result["visual_review"] = visual_record
         coverage = check_coverage(font, graph_texts(normalized, out))
         font["coverage"] = coverage
         checks.append({"check": "font glyph coverage", "result": coverage["result"], "critical": True,
                        "detail": coverage.get("detail") or json.dumps(coverage, ensure_ascii=False)})
-        for check in pre_checks + checks:
-            if check.get("result") == "warning":
-                result["uncertainty"].append({"check": check.get("check"), "reason": check.get("detail")})
         result["verification"] = pre_checks + checks
         result["artifact"] = export["artifact"]
         result["font"] = font
@@ -374,6 +352,14 @@ def main(argv: list[str] | None = None) -> int:
                                "graph_sha256": sha256(graph_path) if graph_path and graph_path.is_file() else None}
         write_json(out / "graph.json", normalized)
         write_verification(result["verification"], out)
+        if not (out / "change_log.json").is_file():
+            write_json(out / "change_log.json", result.get("change_log") or [])
+        generated = ["graph.json", "evidence.json", "evidence_report.json", "font_record.json",
+                     "verification_summary.json", "source_inventory.json", "probe.json", "brief.json",
+                     "parts.json", "pipes.json", "steps.json", "steps.md", "route.json",
+                     "element_map.json", "render_record.json", "change_log.json",
+                     "edit_report.json", "source_original.svg"]
+        result["data_files"] = sorted({name for name in generated if (out / name).is_file()})
         finalize(result, graph, data["contract_keys"], out, started)
     except Exception as exc:
         result["case_status"] = "failed"

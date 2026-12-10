@@ -111,13 +111,6 @@ def verify_graph(graph: dict[str, Any], export: dict[str, Any], evidence: dict[s
                 implicit.append(f"{pipe.get('id')}:{endpoint} unresolved or inferred interface {interface_id!r}")
     checks.append(_check("all connected parts use explicit interfaces", "pass" if pipes and not implicit else "fail" if implicit else "not_applicable",
                          "No implicit, inferred, or unresolved interface on a pipe." if pipes and not implicit else "; ".join(implicit)))
-    direction_conflicts = []
-    for pipe, endpoint, part, interface in used_interfaces:
-        declared = interface.get("direction") or "unknown"
-        if (endpoint == "from" and declared == "in") or (endpoint == "to" and declared == "out"):
-            direction_conflicts.append(f"{pipe.get('id')}:{endpoint}={part.get('id')}.{interface.get('id')} is declared {declared}")
-    checks.append(_check("declared interface directions are consistent", "pass" if not direction_conflicts else "warning",
-                         "No pipe contradicts an explicit interface direction." if not direction_conflicts else "Review these declared-direction conflicts; geometry and source checks remain authoritative: " + "; ".join(direction_conflicts), critical=False))
 
     endpoint_errors: list[str] = []
     orthogonal_errors: list[str] = []
@@ -201,16 +194,6 @@ def verify_graph(graph: dict[str, Any], export: dict[str, Any], evidence: dict[s
     usage: dict[tuple[Any, Any], list[tuple[Any, Any, Any]]] = {}
     for pipe, endpoint, part, interface in used_interfaces:
         usage.setdefault((part.get("id"), interface.get("id")), []).append((pipe.get("id"), pipe.get("role"), endpoint))
-    cardinality_errors = []
-    for key, incidents in usage.items():
-        if len({item[0] for item in incidents}) <= 1:
-            continue
-        owner = part_by_id.get(key[0]) or {}
-        interface = next((item for item in owner.get("interfaces", []) if item.get("id") == key[1]), {})
-        if interface.get("cardinality", "one") != "many":
-            cardinality_errors.append(f"{key[0]}.{key[1]} used by {incidents} but cardinality is not many")
-    checks.append(_check("shared interfaces declare cardinality many", "pass" if not cardinality_errors else "warning",
-                         "No undeclared split/merge interface use." if not cardinality_errors else "Declare cardinality=many or an explicit junction after source review; shared geometry is still checked: " + "; ".join(cardinality_errors), critical=False))
     for pipe in pipes:
         role = pipe.get("role")
         if role not in ("recycle", "waste"):

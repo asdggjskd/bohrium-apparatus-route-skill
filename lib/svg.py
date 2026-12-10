@@ -30,34 +30,6 @@ ROLE_STYLES: dict[str, dict[str, Any]] = {
     "energy": {"color": "#a16207", "dash": "12 4", "label": "Energy"},
     "information": {"color": "#7e22ce", "dash": "2 5", "label": "Information"},
 }
-CHANNEL_DASH: dict[str, str | None] = {
-    "bulk": None, "liquid": None, "material": None, "sequence": None,
-    "gas": "7 4", "pressure": "5 3", "signal": "10 3 2 3", "data": "2 4",
-    "power": "12 3 2 3", "beam": "2 3", "mechanical": "12 3", "temporal": "8 4",
-}
-def _part_symbol(part: dict[str, Any]) -> str:
-    """Select an editable pictogram from an explicit symbol or declared kind."""
-    explicit = str(part.get("symbol") or "").strip().lower()
-    allowed = {"unit", "pump", "valve", "vessel", "sensor", "controller", "sample",
-               "waste", "filter", "decision", "junction"}
-    if explicit in allowed:
-        return explicit
-    kind = str(part.get("kind") or "unit").strip().lower()
-    aliases = [
-        ("pump", ("pump", "compressor", "blower", "泵", "压缩机", "风机")),
-        ("valve", ("valve", "阀")),
-        ("filter", ("filter", "membrane", "separator", "过滤", "膜", "分离")),
-        ("sensor", ("sensor", "detector", "meter", "gauge", "transmitter", "传感", "检测", "仪表")),
-        ("controller", ("computer", "controller", "acquisition", "data logger", "plc", "计算", "控制", "采集")),
-        ("waste", ("waste", "sink", "drain", "effluent", "废", "排放")),
-        ("sample", ("sample", "feed", "source", "inlet", "样品", "进样", "原料")),
-        ("decision", ("decision", "branch", "判断", "决策", "分支")),
-        ("junction", ("junction", "splitter", "merger", "manifold", "分流", "合流", "接头")),
-        ("vessel", ("vessel", "tank", "reservoir", "collector", "collection", "column", "reactor", "fermenter", "容器", "罐", "收集", "反应器", "柱")),
-    ]
-    return next((symbol for symbol, tokens in aliases if any(token in kind for token in tokens)), "unit")
-
-
 SIDES = {"left", "right", "top", "bottom"}
 SIDE_VECTORS = {"left": (-1, 0), "right": (1, 0), "top": (0, -1), "bottom": (0, 1)}
 
@@ -296,23 +268,6 @@ class SVGBuilder:
                         object_type=object_type, object_id=object_id, evidence_id=evidence_id,
                         bbox=_rect(cx - radius - 1, cy - radius - 1,
                                    2 * (radius + 1), 2 * (radius + 1)))
-
-    def polygon(self, layer: str, preferred_id: Any, points: Sequence[Sequence[float]],
-                fill: str, stroke: str, stroke_width: float = 1.5,
-                object_type: str = "symbol", object_id: Any = None,
-                evidence_id: Any = None, extra: dict[str, Any] | None = None) -> str:
-        attrs: dict[str, Any] = {
-            "points": " ".join(f"{_fmt(p[0])},{_fmt(p[1])}" for p in points),
-            "fill": fill, "stroke": stroke, "stroke-width": stroke_width,
-            "stroke-linejoin": "round",
-        }
-        attrs.update(extra or {})
-        xs = [float(p[0]) for p in points]
-        ys = [float(p[1]) for p in points]
-        box = _rect(min(xs) - stroke_width, min(ys) - stroke_width,
-                    max(xs) - min(xs) + 2 * stroke_width, max(ys) - min(ys) + 2 * stroke_width)
-        return self.add(layer, "polygon", preferred_id, attrs, object_type=object_type,
-                        object_id=object_id, evidence_id=evidence_id, bbox=box)
 
     def path(self, layer: str, preferred_id: Any, points: Sequence[Sequence[float]],
              stroke: str, stroke_width: float = 2, dash: str | None = None,
@@ -657,8 +612,6 @@ class Renderer:
             raw["id"] = part_id
             raw["name"] = str(raw.get("name") or part_id)
             raw["kind"] = str(raw.get("kind") or "unit")
-            raw["symbol"] = _part_symbol(raw)
-            raw["subsystem"] = str(raw.get("subsystem") or "")
             raw["evidence_id"] = _evidence(raw.get("evidence_id"))
             raw["declared_position"] = {"x": raw.get("x"), "y": raw.get("y")}
             raw["interfaces"] = self._normalize_interfaces(raw, index)
@@ -684,19 +637,12 @@ class Renderer:
                 self.warnings.append(f"Pipe {pipe_id}: unknown role '{role}' rendered as process.")
                 role = "process"
             raw["role"] = role
-            arrow = str(raw.get("arrow") or raw.get("direction") or "forward").lower()
-            arrow = {"both": "bidirectional", "bidirectional": "bidirectional", "none": "none"}.get(arrow, arrow)
+            arrow = str(raw.get("arrow") or "forward").lower()
             if arrow not in ("forward", "none", "bidirectional"):
                 self.warnings.append(f"Pipe {pipe_id}: unknown arrow '{arrow}' normalized to forward.")
                 arrow = "forward"
             raw["arrow"] = arrow
             raw["medium"] = raw.get("medium")
-            raw["channel"] = str(raw.get("channel") or "bulk").lower()
-            if raw["channel"] not in CHANNEL_DASH:
-                self.warnings.append(f"Pipe {pipe_id}: unknown channel '{raw['channel']}' rendered with its role line style.")
-            for field in ("label", "flow", "condition"):
-                if raw.get(field) is not None:
-                    raw[field] = str(raw[field])
             raw["evidence_id"] = _evidence(raw.get("evidence_id"))
             raw["rank_excluded"] = role == "recycle"
             for endpoint in ("from", "to"):
@@ -762,8 +708,6 @@ class Renderer:
                 self.warnings.append(f"Part {part['id']} interface {item_id}: invalid side normalized to left.")
                 side = "left"
             item["side"] = side
-            item["direction"] = str(item.get("direction") or "unknown").lower()
-            item["cardinality"] = str(item.get("cardinality") or "one").lower()
             item["implicit"] = False
             item["declared"] = declared
             result.append(item)
@@ -908,9 +852,8 @@ class Renderer:
             kind_lines = self.metrics.wrap(part["kind"].replace("_", " "), width - 22, 10)
             side_count = max(sum(1 for item in part["interfaces"] if item["side"] == side)
                              for side in ("left", "right"))
-            symbol_space = 32 if part["symbol"] != "unit" else 0
-            natural_height = max(82 + symbol_space, 28 + len(name_lines) * self.metrics.line_height(15) +
-                                 len(kind_lines) * self.metrics.line_height(10) + symbol_space,
+            natural_height = max(82, 28 + len(name_lines) * self.metrics.line_height(15) +
+                                 len(kind_lines) * self.metrics.line_height(10),
                                  28 + side_count * 25)
             height = _positive(part.get("h"), natural_height, 36)
             part["w"], part["h"] = width, height
@@ -1192,9 +1135,10 @@ class Renderer:
     def layout_route(self, y: float, width: float) -> float:
         phases = self.route.get("phases") or []
         if not phases:
-            self.route["layout"] = None
-            self._route_draw = {"panel": None, "phases": {}, "rows": {}, "transitions": []}
-            return y
+            height = 64
+            self.route["layout"] = _rect(self.margin, y, width - 2 * self.margin, height)
+            self._route_draw = {"panel": self.route["layout"], "phases": {}, "rows": {}, "transitions": []}
+            return y + height
         panel = _rect(self.margin, y, width - 2 * self.margin, 0)
         inner_x = panel["x"] + 16
         inner_width = panel["width"] - 32
@@ -1315,10 +1259,6 @@ class Renderer:
 
     def _pipe_label(self, pipe: dict[str, Any], apparatus: dict[str, float]) -> None:
         label = str(pipe.get("label") or pipe.get("medium") or "")
-        for field in ("flow", "condition"):
-            value = str(pipe.get(field) or "").strip()
-            if value and value not in label:
-                label = f"{label} | {value}" if label else value
         if not label or not pipe["points"]:
             return
         points = pipe["points"]
@@ -1390,120 +1330,32 @@ class Renderer:
                           11, "#0f172a", anchor, "normal", "pipe_label", pipe["id"],
                           pipe.get("evidence_id"), paint_order=False)
 
-    def _render_part_symbol(self, part: dict[str, Any]) -> None:
-        """Draw a small native vector pictogram without changing scientific topology."""
-        symbol = part.get("symbol") or "unit"
-        if symbol == "unit":
-            return
-        b = self.builder
-        cx = part["x"] + part["w"] / 2
-        cy = part["y"] + part["h"] - 19
-        bottom_ports = [item for item in part["interfaces"] if item.get("side") == "bottom"]
-        if bottom_ports:
-            top_left_occupied = any(item.get("side") == "top" and item.get("x", 0) < part["x"] + part["w"] * 0.35
-                                    for item in part["interfaces"])
-            cx = part["x"] + (part["w"] - 24 if top_left_occupied else 24)
-            cy = part["y"] + 23
-        part["symbol_position"] = {"x": round(cx, 3), "y": round(cy, 3), "avoids_bottom_ports": bool(bottom_ports)}
-        stroke, fill = "#1e40af", "#eff6ff"
-        evidence = part.get("evidence_id")
-        oid = part["id"]
-
-        def circle(suffix: str, x: float, y: float, radius: float, color: str = fill) -> None:
-            b.circle("layer-parts", f"part-{oid}-symbol-{suffix}", x, y, radius, color, stroke,
-                     "part_symbol", oid, evidence)
-
-        def line(suffix: str, a: Sequence[float], z: Sequence[float], dash: str | None = None) -> None:
-            b.line("layer-parts", f"part-{oid}-symbol-{suffix}", a, z, stroke, 1.4,
-                   "part_symbol", oid, evidence, {"stroke-dasharray": dash})
-
-        def polygon(suffix: str, points: Sequence[Sequence[float]], color: str = fill) -> None:
-            b.polygon("layer-parts", f"part-{oid}-symbol-{suffix}", points, color, stroke, 1.4,
-                      "part_symbol", oid, evidence)
-
-        if symbol == "pump":
-            circle("body", cx, cy, 12)
-            polygon("impeller", [[cx - 5, cy - 7], [cx + 8, cy], [cx - 5, cy + 7]], "#bfdbfe")
-            line("axis", [cx - 15, cy], [cx - 12, cy])
-            line("shaft", [cx + 12, cy], [cx + 16, cy])
-        elif symbol == "valve":
-            polygon("left", [[cx - 14, cy - 9], [cx, cy], [cx - 14, cy + 9]])
-            polygon("right", [[cx + 14, cy - 9], [cx, cy], [cx + 14, cy + 9]])
-            line("stem", [cx, cy - 12], [cx, cy - 3])
-            line("handle", [cx - 6, cy - 12], [cx + 6, cy - 12])
-        elif symbol == "vessel":
-            b.rect("layer-parts", f"part-{oid}-symbol-body", _rect(cx - 10, cy - 14, 20, 28),
-                   fill, stroke, 1.4, 6, "part_symbol", oid, evidence)
-            line("liquid", [cx - 8, cy + 5], [cx + 8, cy + 5])
-            line("top", [cx - 7, cy - 8], [cx + 7, cy - 8])
-        elif symbol == "sensor":
-            circle("body", cx, cy - 2, 11)
-            line("needle", [cx, cy - 2], [cx + 6, cy - 8])
-            circle("hub", cx, cy - 2, 1.8, stroke)
-            line("stem", [cx, cy + 9], [cx, cy + 15])
-        elif symbol == "controller":
-            b.rect("layer-parts", f"part-{oid}-symbol-screen", _rect(cx - 15, cy - 12, 30, 19),
-                   fill, stroke, 1.4, 2, "part_symbol", oid, evidence)
-            line("stand", [cx, cy + 7], [cx, cy + 13])
-            line("base", [cx - 9, cy + 13], [cx + 9, cy + 13])
-            line("trace", [cx - 11, cy - 2], [cx - 5, cy - 6])
-            line("trace2", [cx - 5, cy - 6], [cx + 1, cy + 1])
-            line("trace3", [cx + 1, cy + 1], [cx + 11, cy - 5])
-        elif symbol == "sample":
-            polygon("flask", [[cx - 4, cy - 14], [cx + 4, cy - 14], [cx + 4, cy - 5],
-                              [cx + 12, cy + 12], [cx - 12, cy + 12], [cx - 4, cy - 5]])
-            line("liquid", [cx - 8, cy + 5], [cx + 8, cy + 5])
-            line("neck", [cx - 5, cy - 14], [cx + 5, cy - 14])
-        elif symbol == "waste":
-            polygon("container", [[cx - 12, cy - 10], [cx + 12, cy - 10], [cx + 8, cy + 13], [cx - 8, cy + 13]])
-            line("liquid", [cx - 8, cy + 5], [cx + 8, cy + 5])
-            line("inlet", [cx, cy - 16], [cx, cy - 7])
-        elif symbol == "filter":
-            b.rect("layer-parts", f"part-{oid}-symbol-body", _rect(cx - 12, cy - 14, 24, 28),
-                   fill, stroke, 1.4, 2, "part_symbol", oid, evidence)
-            line("membrane", [cx - 8, cy - 10], [cx + 8, cy + 10], "3 3")
-            line("membrane2", [cx - 8, cy - 2], [cx + 2, cy + 10], "3 3")
-        elif symbol == "decision":
-            polygon("diamond", [[cx, cy - 14], [cx + 15, cy], [cx, cy + 14], [cx - 15, cy]])
-            b.text("layer-parts", f"part-{oid}-symbol-question", cx, cy - 8, ["?"], 13,
-                   stroke, "middle", 600, "part_symbol", oid, evidence)
-        elif symbol == "junction":
-            circle("hub", cx, cy, 5, stroke)
-            line("left", [cx - 16, cy], [cx - 5, cy])
-            line("right", [cx + 5, cy], [cx + 16, cy])
-            line("down", [cx, cy + 5], [cx, cy + 15])
-
     def render(self, canvas: dict[str, Any], apparatus: dict[str, float],
-               steps_box: dict[str, float] | None, legend_y: float | None) -> None:
+               steps_box: dict[str, float] | None, legend_y: float) -> None:
         b = self.builder
         width, height = canvas["width"], canvas["height"]
         b.rect("layer-background", "canvas-background", _rect(0, 0, width, height),
                canvas["background"], object_type="canvas", object_id="canvas")
-        if apparatus is not None:
-            b.rect("layer-background", "apparatus-background", apparatus, "#fbfdff", "#e2e8f0", 1, 8)
-            b.text("layer-background", "apparatus-heading", apparatus["x"] + 14, apparatus["y"] + 10,
-                   ["Experimental apparatus / directed process graph"], 12, "#475569", weight=600,
-                   object_type="section_heading", object_id="apparatus")
+        b.rect("layer-background", "apparatus-background", apparatus, "#fbfdff", "#e2e8f0", 1, 8)
         title = str(self.source.get("title") or "Scientific apparatus and technical route")
         title_lines = self.metrics.wrap(title, width - 2 * self.margin, 24)
         b.text("layer-background", "figure-title", self.margin, 22, title_lines, 24,
                "#0f172a", weight=600, object_type="figure_title", object_id="figure")
+        b.text("layer-background", "apparatus-heading", apparatus["x"] + 14, apparatus["y"] + 10,
+               ["Apparatus / directed process graph"], 12, "#475569", weight=600,
+               object_type="section_heading", object_id="apparatus")
+
         for pipe in self.pipes:
             if not pipe["points"]:
                 continue
             style = ROLE_STYLES[pipe["role"]]
-            channel = pipe.get("channel") or "bulk"
-            semantic_role_dash = pipe["role"] in ("recycle", "waste", "energy", "information")
-            dash = style["dash"] if semantic_role_dash or channel not in CHANNEL_DASH or channel == "bulk" else CHANNEL_DASH[channel]
-            pipe["line_style"] = {"color": style["color"], "dash": dash, "channel": channel}
             marker = b.marker(pipe["role"], style["color"]) if pipe["arrow"] != "none" else None
             pipe["svg_id"] = b.path(
                 "layer-pipes", f"pipe-{pipe['id']}", pipe["points"], style["color"], 2.2,
-                dash, marker if pipe["arrow"] == "bidirectional" else None,
+                style["dash"], marker if pipe["arrow"] == "bidirectional" else None,
                 marker if pipe["arrow"] in ("forward", "bidirectional") else None,
                 "pipe", pipe["id"], pipe.get("evidence_id"),
-                {"data-role": pipe["role"], "data-channel": channel,
-                 "data-direction-reviewed": pipe.get("direction_reviewed", "")},
+                {"data-role": pipe["role"], "data-direction-reviewed": pipe.get("direction_reviewed", "")},
             )
         for pipe in self.pipes:
             if "svg_id" not in pipe:
@@ -1526,8 +1378,7 @@ class Renderer:
             b.text("layer-parts", f"part-{part['id']}-kind", part["x"] + part["w"] / 2,
                    name_top + name_height + 4, kind_lines, 10, "#64748b", "middle", "normal",
                    "part_kind", part["id"], part.get("evidence_id"))
-            self._render_part_symbol(part)
-            if part.get("standalone"): 
+            if part.get("standalone"):
                 b.text("layer-parts", f"part-{part['id']}-standalone", part["x"] + part["w"] - 8,
                        part["y"] + 4, ["standalone"], 8.5, "#64748b", "end", "normal",
                        "part_standalone", part["id"], part.get("evidence_id"))
@@ -1565,11 +1416,17 @@ class Renderer:
             self._render_steps(steps_box)
         if self.route.get("phases"):
             self._render_route()
-        if apparatus is not None:
-            for pipe in self.pipes:
-                self._pipe_label(pipe, apparatus)
-        if legend_y is not None:
-            self._render_legend(legend_y, width)
+        else:
+            box = self.route["layout"]
+            b.rect("layer-route", "route-empty-panel", box, "#ffffff", "#cbd5e1", 1, 7)
+            b.text("layer-route", "route-empty-heading", box["x"] + 14, box["y"] + 12,
+                   ["Technical route"], 14, "#334155", weight=600,
+                   object_type="section_heading", object_id="route")
+            b.text("layer-route", "route-empty-text", box["x"] + 14, box["y"] + 35,
+                   ["No phases supplied."], 11, "#64748b", object_type="route_empty", object_id="route")
+        for pipe in self.pipes:
+            self._pipe_label(pipe, apparatus)
+        self._render_legend(legend_y, width)
 
     def _render_steps(self, box: dict[str, float]) -> None:
         b = self.builder
@@ -1698,61 +1555,32 @@ class Renderer:
                        draw["lines"], 10.5, "#6b21a8", "middle", "normal",
                        "route_dependency_label", dep["id"], dep.get("evidence_id"), paint_order=True)
 
-    def _legend_entries(self) -> list[dict[str, Any]]:
-        entries: list[dict[str, Any]] = []
-        used: set[tuple[str, str]] = set()
-        for pipe in self.pipes:
-            if not pipe.get("points"):
-                continue
-            key = (pipe["role"], pipe.get("channel") or "bulk")
-            if key in used:
-                continue
-            used.add(key)
-            style = ROLE_STYLES[pipe["role"]]
-            label = style["label"] + (f" · {key[1]}" if key[1] != "bulk" else "")
-            entries.append({"kind": "role", "role": pipe["role"], "channel": key[1], "label": label})
-        if any(not interface.get("implicit") for part in self.parts for interface in part["interfaces"]):
-            entries.append({"kind": "interface", "label": "Explicit interface"})
-        symbols = list(dict.fromkeys(part["symbol"] for part in self.parts if part.get("symbol") != "unit"))
-        if symbols:
-            entries.append({"kind": "symbols", "label": "Pictograms: " + ", ".join(symbols)})
-        return entries
-
     def _render_legend(self, y: float, width: float) -> None:
-        entries = self._legend_entries()
+        # Recycle and waste are always included so their visual encoding is explicit.
+        roles = ["process", "feed", "recycle", "waste", "energy", "information"]
         columns = 3 if width >= 850 else 2
-        rows = math.ceil(len(entries) / columns)
+        rows = math.ceil(len(roles) / columns)
         box = _rect(self.margin, y, width - 2 * self.margin, 44 + rows * 30)
+        self.route.setdefault("layout", {})
         self._legend_box = box
         b = self.builder
         b.rect("layer-legend", "legend-panel", box, "#ffffff", "#cbd5e1", 1, 7,
                "legend", "legend")
         b.text("layer-legend", "legend-heading", box["x"] + 14, box["y"] + 10,
-               ["Legend — only encodings present in this figure"], 12, "#334155", weight=600,
+               ["Legend — line role / direction"], 12, "#334155", weight=600,
                object_type="legend_heading", object_id="legend")
         cell_width = box["width"] / columns
-        for index, entry in enumerate(entries):
-            column, row = index % columns, index // columns
+        for index, role in enumerate(roles):
+            column = index % columns
+            row = index // columns
             x = box["x"] + 16 + column * cell_width
             cy = box["y"] + 42 + row * 30
-            object_id = f"{entry.get('role', entry['kind'])}-{entry.get('channel', '')}".strip("-")
-            if entry["kind"] == "role":
-                style = ROLE_STYLES[entry["role"]]
-                channel = entry["channel"]
-                semantic_role_dash = entry["role"] in ("recycle", "waste", "energy", "information")
-                dash = style["dash"] if semantic_role_dash or channel not in CHANNEL_DASH or channel == "bulk" else CHANNEL_DASH[channel]
-                b.path("layer-legend", f"legend-{object_id}-line", [[x, cy], [x + 52, cy]],
-                       style["color"], 2.2, dash, marker_end=b.marker(entry["role"], style["color"]),
-                       object_type="legend_role", object_id=object_id)
-            elif entry["kind"] == "interface":
-                b.circle("layer-legend", "legend-interface-symbol", x + 25, cy, 3.6,
-                         "#ffffff", "#1d4ed8", "legend_interface", "interface", None)
-            else:
-                b.rect("layer-legend", "legend-symbol-key", _rect(x + 8, cy - 8, 34, 16),
-                       "#eff6ff", "#1e40af", 1.2, 3, "legend_symbols", "symbols")
-            b.text("layer-legend", f"legend-{object_id}-label", x + 62, cy - 8,
-                   self.metrics.wrap(entry["label"], max(80, cell_width - 78), 10.5), 10.5,
-                   "#334155", object_type="legend_label", object_id=object_id)
+            style = ROLE_STYLES[role]
+            b.path("layer-legend", f"legend-{role}-line", [[x, cy], [x + 52, cy]],
+                   style["color"], 2.2, style["dash"], marker_end=b.marker(role, style["color"]),
+                   object_type="legend_role", object_id=role)
+            b.text("layer-legend", f"legend-{role}-label", x + 62, cy - 8,
+                   [style["label"]], 10.5, "#334155", object_type="legend_label", object_id=role)
 
     def steps_markdown(self) -> str:
         lines = ["# Steps", ""]
@@ -1796,33 +1624,24 @@ class Renderer:
         self.position_interfaces()
         self.resolve_endpoints()
         max_part_bottom = max((_bottom(part["bounds"]) for part in self.parts), default=content_top)
-        has_apparatus = bool(self.parts or self.pipes)
-        apparatus = (_rect(self.margin, apparatus_y, width - 2 * self.margin,
-                           max(230, max_part_bottom - apparatus_y + 116)) if has_apparatus else None)
-        if apparatus is not None:
-            # Routing is restricted to the apparatus band, never through later panels.
-            routing_bounds = _rect(max(8, apparatus["x"] - 22), apparatus["y"] + 4,
-                                   apparatus["width"] + 44, apparatus["height"] - 12)
-            if _right(routing_bounds) > width - 4:
-                routing_bounds["width"] = width - 4 - routing_bounds["x"]
-            self.route_pipes(routing_bounds)
-            cursor = _bottom(apparatus) + 26
-        else:
-            cursor = apparatus_y
+        apparatus = _rect(self.margin, apparatus_y, width - 2 * self.margin,
+                          max(230, max_part_bottom - apparatus_y + 116))
+        # Routing is restricted to the apparatus band, never through later panels.
+        routing_bounds = _rect(max(8, apparatus["x"] - 22), apparatus["y"] + 4,
+                               apparatus["width"] + 44, apparatus["height"] - 12)
+        if _right(routing_bounds) > width - 4:
+            routing_bounds["width"] = width - 4 - routing_bounds["x"]
+        self.route_pipes(routing_bounds)
+        cursor = _bottom(apparatus) + 26
         steps_box = None
         if self.steps:
             steps_bottom = self.layout_steps(cursor, width)
             steps_box = self._step_draw["panel"]
             cursor = steps_bottom + 26
         route_bottom = self.layout_route(cursor, width)
-        legend_entries = self._legend_entries()
-        if legend_entries:
-            legend_y = route_bottom + 20
-            legend_rows = math.ceil(len(legend_entries) / (3 if width >= 850 else 2))
-            content_bottom = legend_y + 44 + legend_rows * 30
-        else:
-            legend_y = None
-            content_bottom = route_bottom
+        legend_y = route_bottom + 20
+        legend_rows = math.ceil(6 / (3 if width >= 850 else 2))
+        content_bottom = legend_y + 44 + legend_rows * 30
         source_canvas = self.source.get("canvas") or {}
         height = max(_positive(source_canvas.get("height"), 0, 0), content_bottom + self.margin)
         canvas = {"width": round(width, 3), "height": round(height, 3),
@@ -1852,8 +1671,6 @@ class Renderer:
             "steps": len(self.steps),
             "phases": len(self.route.get("phases") or []),
             "route_dependencies": len(self.route.get("dependencies") or []),
-            "legend_entries": len(legend_entries),
-            "native_part_symbols": sum(1 for part in self.parts if part.get("symbol") != "unit"),
             "svg_elements": len(self.builder.element_map),
         }
         record = {

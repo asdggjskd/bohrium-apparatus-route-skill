@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="400" height="160" viewBox="0 0 400 160">
-  <!-- Synthetic source-preserving edit fixture. -->
-  <g id="layer-source">
-    <rect id="box" x="10" y="10" width="380" height="140" fill="#ffffff" stroke="#1e40af"/>
-    <text id="target" x="30" y="60">Original label</text>
-    <text id="keep" x="30" y="100">Keep me</text>
-  </g>
-</svg>
