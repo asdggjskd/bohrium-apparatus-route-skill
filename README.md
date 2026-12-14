@@ -27,7 +27,7 @@ python3 run.py --case /input/case.json --out /app/output --graph /app/work/graph
 | 文件 | 内容 |
 |---|---|
 | `figure.svg` | 分层、带元素 ID 和证据引用的可编辑图稿 |
-| `figure.pdf` / `figure.png` | 真实矢量导出与 300 dpi 首屏预览 |
+| `figure.pdf` / `figure.png` | 真实矢量导出与 200 dpi 首屏预览 |
 | `graph.json` | 含布局、接口绝对坐标和管线路径的规范化中间表示 |
 | `parts.json` / `pipes.json` / `steps.json` / `route.json` | 可独立复用和修改的结构化数据 |
 | `steps.md` | 与图共享编号的操作正文 |
@@ -42,7 +42,7 @@ python3 run.py --case /input/case.json --out /app/output --graph /app/work/graph
 
 布局按非回流管路计算有向层级，显式位置优先。管路从接口绝对坐标发出，经外部短段进入 10 单位网格的 A* 正交路由；部件外扩为障碍物，已完成管路也会被保留为后续布线障碍。若首轮不能全部闭合，程序按原始顺序、特殊出口优先、长路径优先和逆序确定性重试，以闭合数、总长度和转弯数选择方案。所有最终路径逐段检查非正交、穿模、管间交叉/重叠、自交、断头及短于 8 单位的折线。无法布线的管路保留为空路径并记录失败，不生成装饰性替代线。
 
-SVG 按背景、管路、部件、步骤、路线、标签和图例分层。所有科学标签保留 `<text>`，字体量宽优先使用 Pillow 和真实字体文件，缺失时使用确定性的 Unicode 宽度估计。导出依次尝试 CairoSVG、rsvg-convert、LibreOffice、PyMuPDF；PNG 优先由 PDF 以 300 dpi 渲染。每次尝试均写入 `export_report.json`。
+SVG 按背景、管路、部件、步骤、路线、标签和图例分层。所有科学标签保留 `<text>`，字体量宽优先使用 Pillow 和真实字体文件，缺失时使用确定性的 Unicode 宽度估计。导出依次尝试 CairoSVG、rsvg-convert、LibreOffice、PyMuPDF；PNG 优先由 PDF 以 200 dpi 渲染。每次尝试均写入 `export_report.json`。
 
 ## 源文件编辑
 
