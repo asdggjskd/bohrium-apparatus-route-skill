@@ -293,14 +293,14 @@ def export_figure(svg_path: str | Path, out_dir: str | Path) -> dict[str, Any]:
     if pdf_candidate:
         pdftoppm = shutil.which("pdftoppm")
         if pdftoppm:
-            ok, message = _run([pdftoppm, "-f", "1", "-l", "1", "-singlefile", "-r", "200", "-png", str(pdf), str(out / "figure")], timeout=150)
+            ok, message = _run([pdftoppm, "-f", "1", "-l", "1", "-singlefile", "-r", "300", "-png", str(pdf), str(out / "figure")], timeout=150)
             if ok and png.is_file() and png_cleanup_ok:
                 png_candidate = True
-                attempts.append({"method": "pdftoppm@200dpi", "result": "pass", "detail": message or "First PDF page rendered to a current-run PNG candidate."})
+                attempts.append({"method": "pdftoppm@300dpi", "result": "pass", "detail": message or "First PDF page rendered to a current-run PNG candidate."})
             else:
-                attempts.append({"method": "pdftoppm@200dpi", "result": "fail", "detail": message or "No trusted PNG output was created."})
+                attempts.append({"method": "pdftoppm@300dpi", "result": "fail", "detail": message or "No trusted PNG output was created."})
         else:
-            attempts.append({"method": "pdftoppm@200dpi", "result": "unavailable", "detail": "Command not found."})
+            attempts.append({"method": "pdftoppm@300dpi", "result": "unavailable", "detail": "Command not found."})
         if not png_candidate:
             try:
                 import fitz  # type: ignore
@@ -308,33 +308,33 @@ def export_figure(svg_path: str | Path, out_dir: str | Path) -> dict[str, Any]:
                     with fitz.open(str(pdf)) as document:
                         if int(document.page_count) <= 0:
                             raise ValueError("PDF has no pages to render.")
-                        pixmap = document[0].get_pixmap(matrix=fitz.Matrix(200 / 72, 200 / 72), alpha=False)
+                        pixmap = document[0].get_pixmap(matrix=fitz.Matrix(300 / 72, 300 / 72), alpha=False)
                         pixmap.save(png)
                     if png.is_file() and png_cleanup_ok:
                         png_candidate = True
-                        attempts.append({"method": "pymupdf@200dpi", "result": "pass", "detail": "First PDF page rendered to a current-run PNG candidate."})
+                        attempts.append({"method": "pymupdf@300dpi", "result": "pass", "detail": "First PDF page rendered to a current-run PNG candidate."})
                     else:
-                        attempts.append({"method": "pymupdf@200dpi", "result": "fail", "detail": "PyMuPDF returned without a trusted PNG output."})
+                        attempts.append({"method": "pymupdf@300dpi", "result": "fail", "detail": "PyMuPDF returned without a trusted PNG output."})
                 except Exception as exc:
-                    attempts.append({"method": "pymupdf@200dpi", "result": "fail", "detail": str(exc)})
+                    attempts.append({"method": "pymupdf@300dpi", "result": "fail", "detail": str(exc)})
             except Exception as exc:
-                attempts.append({"method": "pymupdf@200dpi", "result": "unavailable", "detail": str(exc)})
+                attempts.append({"method": "pymupdf@300dpi", "result": "unavailable", "detail": str(exc)})
 
     # This direct SVG rasterization fallback is deliberately independent of PDF success.
     if not png_candidate:
         try:
             import cairosvg  # type: ignore
             try:
-                cairosvg.svg2png(url=str(svg), write_to=str(png), dpi=200)
+                cairosvg.svg2png(url=str(svg), write_to=str(png), dpi=300)
                 if png.is_file() and png_cleanup_ok:
                     png_candidate = True
-                    attempts.append({"method": "cairosvg@200dpi", "result": "pass", "detail": "SVG rendered directly after PDF rasterizers failed or were unavailable."})
+                    attempts.append({"method": "cairosvg@300dpi", "result": "pass", "detail": "SVG rendered directly after PDF rasterizers failed or were unavailable."})
                 else:
-                    attempts.append({"method": "cairosvg@200dpi", "result": "fail", "detail": "CairoSVG returned without a trusted current-run PNG output."})
+                    attempts.append({"method": "cairosvg@300dpi", "result": "fail", "detail": "CairoSVG returned without a trusted current-run PNG output."})
             except Exception as exc:
-                attempts.append({"method": "cairosvg@200dpi", "result": "fail", "detail": str(exc)})
+                attempts.append({"method": "cairosvg@300dpi", "result": "fail", "detail": str(exc)})
         except Exception as exc:
-            attempts.append({"method": "cairosvg@200dpi", "result": "unavailable", "detail": str(exc)})
+            attempts.append({"method": "cairosvg@300dpi", "result": "unavailable", "detail": str(exc)})
 
     if png_candidate and png.is_file() and png.stat().st_size <= 1024:
         try:
@@ -378,15 +378,15 @@ def export_figure(svg_path: str | Path, out_dir: str | Path) -> dict[str, Any]:
         "inspection": "No trusted current-run PNG candidate was created.",
     }
     if pdf_info["result"] == "not_checked" and preview.get("result") == "pass":
-        rasterized = next((item for item in attempts if item.get("method") == "pdftoppm@200dpi" and item.get("result") == "pass"), None)
+        rasterized = next((item for item in attempts if item.get("method") == "pdftoppm@300dpi" and item.get("result") == "pass"), None)
         if rasterized:
             # Poppler has independently parsed the PDF and rasterized its first
             # page. This is stronger evidence than a header-only inspection.
             pdf_info.update({"result": "pass", "parser": "pdftoppm", "pages_checked": 1,
                              "page_count_at_least": 1,
-                             "width": preview.get("width", 0) * 72 / 200,
-                             "height": preview.get("height", 0) * 72 / 200,
-                             "detail": "Valid %PDF header plus successful Poppler first-page parsing and 200 dpi rasterization; exact total page count was not queried."})
+                             "width": preview.get("width", 0) * 72 / 300,
+                             "height": preview.get("height", 0) * 72 / 300,
+                             "detail": "Valid %PDF header plus successful Poppler first-page parsing and 300 dpi rasterization; exact total page count was not queried."})
     if pdf_info["result"] == "pass":
         font_report = _pdf_fonts(pdf)
     elif pdf_info["result"] == "not_checked":
