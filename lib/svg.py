@@ -852,8 +852,7 @@ class Renderer:
             kind_lines = self.metrics.wrap(part["kind"].replace("_", " "), width - 22, 10)
             side_count = max(sum(1 for item in part["interfaces"] if item["side"] == side)
                              for side in ("left", "right"))
-            natural_height = max(82, 28 + len(name_lines) * self.metrics.line_height(15) +
-                                 len(kind_lines) * self.metrics.line_height(10),
+            natural_height = max(82, 40 + len(name_lines) * self.metrics.line_height(15),
                                  28 + side_count * 25)
             height = _positive(part.get("h"), natural_height, 36)
             part["w"], part["h"] = width, height
@@ -1370,14 +1369,16 @@ class Renderer:
                                     part.get("evidence_id"), extra)
             name_lines = self._part_name_lines[part["id"]]
             name_height = len(name_lines) * self.metrics.line_height(15)
-            name_top = part["y"] + 14
+            name_top = part["y"] + 30
+            self._draw_apparatus_symbol(b, part, part["x"] + part["w"] / 2, part["y"] + 16,
+                                        part["w"] - 24, 24)
             b.text("layer-parts", f"part-{part['id']}-name", part["x"] + part["w"] / 2,
                    name_top, name_lines, 15, "#0f172a", "middle", 600,
                    "part_label", part["id"], part.get("evidence_id"))
             kind_lines = self.metrics.wrap(part["kind"].replace("_", " "), part["w"] - 22, 10)
-            b.text("layer-parts", f"part-{part['id']}-kind", part["x"] + part["w"] / 2,
-                   name_top + name_height + 4, kind_lines, 10, "#64748b", "middle", "normal",
-                   "part_kind", part["id"], part.get("evidence_id"))
+            # English kind text is omitted: the pictogram already encodes the apparatus
+            # type, and removing it frees the lower zone so interface labels cannot
+            # collide with the part name.
             if part.get("standalone"):
                 b.text("layer-parts", f"part-{part['id']}-standalone", part["x"] + part["w"] - 8,
                        part["y"] + 4, ["standalone"], 8.5, "#64748b", "end", "normal",
@@ -1402,7 +1403,7 @@ class Renderer:
                        "#1e3a8a", anchor, "normal", "interface_label", oid,
                        interface_evidence, paint_order=True)
             if part["explicit_h"]:
-                natural = name_top + name_height + 4 + len(kind_lines) * self.metrics.line_height(10)
+                natural = name_top + name_height
                 if natural > part["y"] + part["h"] - 5:
                     self.warnings.append(f"Part {part['id']}: labels exceed the explicitly supplied height.")
                     self._local_overflow.append({
@@ -1427,6 +1428,105 @@ class Renderer:
         for pipe in self.pipes:
             self._pipe_label(pipe, apparatus)
         self._render_legend(legend_y, width)
+
+    def _sym_ellipse(self, b, eid, cx, cy, rx, ry, fill, stroke, sw, oid, ev):
+        b.add("layer-parts", "ellipse", eid,
+              {"cx": cx, "cy": cy, "rx": rx, "ry": ry, "fill": fill,
+               "stroke": stroke, "stroke-width": sw},
+              object_type="part_symbol", object_id=oid, evidence_id=ev,
+              bbox=_rect(cx - rx - sw, cy - ry - sw, 2 * (rx + sw), 2 * (ry + sw)))
+
+    def _draw_apparatus_symbol(self, b, part, cx, cy, w, h):
+        """Draw a standard chemical-apparatus pictogram inside the reserved symbol zone.
+
+        The external part rectangle, interface positions, and pipe routing are
+        unchanged; only the interior is upgraded from a blank box to a real symbol.
+        Unknown kinds fall back to a generic rounded unit with a center mark.
+        """
+        kind = part["kind"].lower()
+        oid, ev = part["id"], part.get("evidence_id")
+        L = "layer-parts"
+        ink, fill = "#1e40af", "#dbeafe"
+        pid = f"sym-{oid}"
+
+        def has(*tokens):
+            return any(t in kind for t in tokens)
+
+        def line(a, bb, color=ink, sw=1.5, dash=None):
+            extra = {"stroke-dasharray": dash} if dash else None
+            b.line(L, f"{pid}-l{line.i}", a, bb, color, sw, "part_symbol", oid, ev, extra)
+            line.i += 1
+        line.i = 0
+
+        def rect(x, y, rw, rh, r=0, fl=fill, st=ink, sw=1.5):
+            b.rect(L, f"{pid}-r{rect.i}", _rect(x, y, rw, rh), fl, st, sw, r, "part_symbol", oid, ev)
+            rect.i += 1
+        rect.i = 0
+
+        def circ(x, y, rr, fl=fill, st=ink):
+            b.circle(L, f"{pid}-c{circ.i}", x, y, rr, fl, st, "part_symbol", oid, ev)
+            circ.i += 1
+        circ.i = 0
+
+        def path(points, color=ink, sw=1.5, close=False):
+            pts = list(points)
+            if close:
+                pts = pts + [pts[0]]
+            b.path(L, f"{pid}-p{path.i}", pts, color, sw, None, None, None, "part_symbol", oid, ev)
+            path.i += 1
+        path.i = 0
+
+        def ellipse(x, y, rx, ry, fl=fill, st=ink, sw=1.5):
+            self._sym_ellipse(b, f"{pid}-e{ellipse.i}", x, y, rx, ry, fl, st, sw, oid, ev)
+            ellipse.i += 1
+        ellipse.i = 0
+
+        if has("column", "tower"):
+            rw, hh, ry = 7, 22, 3
+            top, bot = cy - hh / 2 + ry, cy + hh / 2 - ry
+            rect(cx - rw, top, 2 * rw, bot - top)
+            ellipse(cx, top, rw, ry)
+            ellipse(cx, bot, rw, ry)
+            for k in (1, 2, 3):
+                yy = top + (bot - top) * k / 4
+                line((cx - rw, yy), (cx + rw, yy))
+        elif has("reactor", "vessel", "tank", "kettle", "pot", "separator", "drum", "receiver",
+                 "collection", "bottle", "outlet"):
+            rw, hh = 11, 22
+            ry = rw * 0.32
+            top, bot = cy - hh / 2 + ry, cy + hh / 2 - ry
+            rect(cx - rw, top, 2 * rw, bot - top)
+            ellipse(cx, top, rw, ry)
+            ellipse(cx, bot, rw, ry)
+            if has("reactor", "kettle"):
+                line((cx, top - 3), (cx, bot - 3))
+                line((cx - rw * 0.6, bot - 4), (cx + rw * 0.6, bot - 4))
+                line((cx - 3, top - 3), (cx + 3, top - 3))
+            elif has("separator", "drum", "receiver"):
+                line((cx, top), (cx, bot))
+            else:
+                line((cx - rw, cy + 2), (cx + rw, cy + 2), dash="3 2")
+        elif has("pump", "compressor", "blower", "fan"):
+            circ(cx, cy, 11)
+            path([(cx - 5, cy - 5), (cx + 6, cy), (cx - 5, cy + 5)], close=True)
+            line((cx - 16, cy), (cx - 11, cy))
+            line((cx + 11, cy), (cx + 16, cy))
+        elif has("exchanger", "heater", "condenser", "cooler", "evaporator", "reboiler"):
+            rect(cx - 18, cy - 8, 36, 16, r=2)
+            for dx in (-9, 0, 9):
+                line((cx + dx, cy - 8), (cx + dx, cy + 8))
+            hot = has("heater", "reboiler", "evaporator")
+            wy = cy + 11 if hot else cy - 11
+            path([(cx - 10, wy), (cx - 5, wy - 3), (cx, wy), (cx + 5, wy - 3), (cx + 10, wy)],
+                 color="#c2410c" if hot else "#2563eb")
+        elif has("valve"):
+            path([(cx - 9, cy - 6), (cx - 9, cy + 6), (cx, cy)], close=True)
+            path([(cx + 9, cy - 6), (cx + 9, cy + 6), (cx, cy)], close=True)
+            line((cx, cy), (cx, cy - 10))
+            line((cx - 4, cy - 10), (cx + 4, cy - 10))
+        else:
+            rect(cx - 14, cy - 9, 28, 18, r=3)
+            circ(cx, cy, 2.5, fl=ink, st=ink)
 
     def _render_steps(self, box: dict[str, float]) -> None:
         b = self.builder
