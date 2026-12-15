@@ -63,8 +63,8 @@ def find_graph(case: dict[str, Any]) -> dict[str, Any] | None:
         if depth > 6 or not isinstance(value, dict) or id(value) in seen:
             return None
         seen.add(id(value))
-        if any(k in value for k in ("parts", "route", "source_svg")) and any(
-            k in value for k in ("parts", "pipes", "steps", "route", "edits")
+        if any(k in value for k in ("parts", "route", "source_svg", "charts")) and any(
+            k in value for k in ("parts", "pipes", "steps", "route", "edits", "charts")
         ):
             return value
         for key in ("graph", "workorder", "input", "data", "drawing", "source"):
