@@ -1458,9 +1458,8 @@ class Renderer:
             line.i += 1
         line.i = 0
 
-        def rect(x, y, rw, rh, r=0, fl=fill, st=ink, sw=1.4, dash=None):
-            extra = {"stroke-dasharray": dash} if dash else None
-            b.rect(L, f"{pid}-r{rect.i}", _rect(x, y, rw, rh), fl, st, sw, r, "part_symbol", oid, ev, extra)
+        def rect(x, y, rw, rh, r=0, fl=fill, st=ink, sw=1.5):
+            b.rect(L, f"{pid}-r{rect.i}", _rect(x, y, rw, rh), fl, st, sw, r, "part_symbol", oid, ev)
             rect.i += 1
         rect.i = 0
 
@@ -1483,8 +1482,7 @@ class Renderer:
         ellipse.i = 0
 
         if has("column", "tower"):
-            # Distillation column: shell + trays + feed + top reflux + bottom reboil.
-            rw, hh, ry = 6.5, 18, 2.5
+            rw, hh, ry = 7, 22, 3
             top, bot = cy - hh / 2 + ry, cy + hh / 2 - ry
             rect(cx - rw, top, 2 * rw, bot - top)
             ellipse(cx, top, rw, ry)
@@ -1492,70 +1490,42 @@ class Renderer:
             for k in (1, 2, 3):
                 yy = top + (bot - top) * k / 4
                 line((cx - rw, yy), (cx + rw, yy))
-            line((cx - rw - 4, cy), (cx - rw, cy))
-            line((cx, top - ry), (cx, top - ry - 2))
-            line((cx, bot + ry), (cx, bot + ry + 2))
-        elif has("reactor", "kettle"):
-            # Stirred reactor: jacket + vessel + agitator + feed/outlet + sight glass.
-            rw, hh = 10, 18
-            ry = rw * 0.32
-            top, bot = cy - hh / 2 + ry, cy + hh / 2 - ry
-            rect(cx - rw - 2.5, top + 1, 2 * (rw + 2.5), bot - top - 2, r=2, fl="none", st="#60a5fa", sw=0.9, dash="2 2")
-            rect(cx - rw, top, 2 * rw, bot - top)
-            ellipse(cx, top, rw, ry)
-            ellipse(cx, bot, rw, ry)
-            line((cx, top - 2), (cx, bot - 3))
-            line((cx - rw * 0.6, bot - 4), (cx + rw * 0.6, bot - 4))
-            line((cx - 3, top - 2), (cx + 3, top - 2))
-            line((cx - rw - 4, top + 2), (cx - rw, top + 2))
-            line((cx + rw, bot - 2), (cx + rw + 4, bot - 2))
-            circ(cx + rw * 0.5, cy - 1, 1.1, fl="#60a5fa", st="#60a5fa")
-        elif has("separator", "drum", "receiver"):
-            # Separator: vessel + baffle + top/bottom outlets.
-            rw, hh = 10, 18
+        elif has("reactor", "vessel", "tank", "kettle", "pot", "separator", "drum", "receiver",
+                 "collection", "bottle", "outlet"):
+            rw, hh = 11, 22
             ry = rw * 0.32
             top, bot = cy - hh / 2 + ry, cy + hh / 2 - ry
             rect(cx - rw, top, 2 * rw, bot - top)
             ellipse(cx, top, rw, ry)
             ellipse(cx, bot, rw, ry)
-            line((cx, top), (cx, bot))
-            line((cx, top - ry), (cx, top - ry - 2))
-            line((cx, bot + ry), (cx, bot + ry + 2))
-        elif has("vessel", "tank", "pot", "collection", "bottle", "outlet", "storage", "reservoir"):
-            # Storage/collection vessel: shell + level line + top vent.
-            rw, hh = 10, 18
-            ry = rw * 0.32
-            top, bot = cy - hh / 2 + ry, cy + hh / 2 - ry
-            rect(cx - rw, top, 2 * rw, bot - top)
-            ellipse(cx, top, rw, ry)
-            ellipse(cx, bot, rw, ry)
-            line((cx - rw, cy + 2), (cx + rw, cy + 2), dash="3 2")
-            line((cx, top - ry), (cx, top - ry - 2))
+            if has("reactor", "kettle"):
+                line((cx, top - 3), (cx, bot - 3))
+                line((cx - rw * 0.6, bot - 4), (cx + rw * 0.6, bot - 4))
+                line((cx - 3, top - 3), (cx + 3, top - 3))
+            elif has("separator", "drum", "receiver"):
+                line((cx, top), (cx, bot))
+            else:
+                line((cx - rw, cy + 2), (cx + rw, cy + 2), dash="3 2")
         elif has("pump", "compressor", "blower", "fan"):
-            # Pump: casing + impeller + inlet/outlet + motor.
-            circ(cx - 2, cy, 10)
-            path([(cx - 7, cy - 5), (cx + 4, cy), (cx - 7, cy + 5)], close=True)
-            line((cx - 16, cy), (cx - 12, cy))
-            line((cx + 8, cy), (cx + 13, cy))
-            rect(cx + 9, cy - 4, 6, 8, r=1, fl="#eff6ff")
+            circ(cx, cy, 11)
+            path([(cx - 5, cy - 5), (cx + 6, cy), (cx - 5, cy + 5)], close=True)
+            line((cx - 16, cy), (cx - 11, cy))
+            line((cx + 11, cy), (cx + 16, cy))
         elif has("exchanger", "heater", "condenser", "cooler", "evaporator", "reboiler"):
-            # Heat exchanger: shell + tube bundle + nozzles + heating/cooling wave.
-            rect(cx - 17, cy - 7, 34, 14, r=2)
-            for dx in (-8, 0, 8):
-                line((cx + dx, cy - 7), (cx + dx, cy + 7))
-            line((cx - 21, cy), (cx - 17, cy))
-            line((cx + 17, cy), (cx + 21, cy))
+            rect(cx - 18, cy - 8, 36, 16, r=2)
+            for dx in (-9, 0, 9):
+                line((cx + dx, cy - 8), (cx + dx, cy + 8))
             hot = has("heater", "reboiler", "evaporator")
             wy = cy + 11 if hot else cy - 11
-            path([(cx - 9, wy), (cx - 4.5, wy - 3), (cx, wy), (cx + 4.5, wy - 3), (cx + 9, wy)],
+            path([(cx - 10, wy), (cx - 5, wy - 3), (cx, wy), (cx + 5, wy - 3), (cx + 10, wy)],
                  color="#c2410c" if hot else "#2563eb")
         elif has("valve"):
-            path([(cx - 8, cy - 5), (cx - 8, cy + 5), (cx, cy)], close=True)
-            path([(cx + 8, cy - 5), (cx + 8, cy + 5), (cx, cy)], close=True)
-            line((cx, cy), (cx, cy - 9))
-            line((cx - 4, cy - 9), (cx + 4, cy - 9))
+            path([(cx - 9, cy - 6), (cx - 9, cy + 6), (cx, cy)], close=True)
+            path([(cx + 9, cy - 6), (cx + 9, cy + 6), (cx, cy)], close=True)
+            line((cx, cy), (cx, cy - 10))
+            line((cx - 4, cy - 10), (cx + 4, cy - 10))
         else:
-            rect(cx - 13, cy - 8, 26, 16, r=3)
+            rect(cx - 14, cy - 9, 28, 18, r=3)
             circ(cx, cy, 2.5, fl=ink, st=ink)
 
     def _render_steps(self, box: dict[str, float]) -> None:
