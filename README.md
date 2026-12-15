@@ -1,6 +1,6 @@
-# 实验装置与技术路线图 Skill
+# 实验装置、技术路线与数据图 Skill
 
-将实际科研材料转换为来源可追溯、可编辑、可复跑的装置图与技术路线图。Agent 负责科学语义提取，程序负责确定性布局、导出和校验；二者通过单一 `graph.json` 连接。
+将实际科研材料转换为来源可追溯、可编辑、可复跑的装置图、技术路线图或数据图。Agent 负责科学语义提取，程序负责确定性布局、导出和校验；二者通过单一 `graph.json` 连接。
 
 ## 调用
 
@@ -19,6 +19,7 @@ python3 run.py --case /input/case.json --out /app/output --graph /app/work/graph
 - 回流和排废分别使用 `role: recycle` 和 `role: waste`。专用出口不得与普通流程共用；排废终点必须是已声明的废液/出口部件。
 - 步骤只提供文本和来源，程序从 1 连续编号，并用同一数据生成 SVG、`steps.json` 和 `steps.md`。
 - 技术路线的每个阶段包含 `goal`、`methods`、`outputs`、`milestone`；程序生成四泳道矩阵和带里程碑标签的阶段箭头。
+- 图表任务使用 `charts`，每项声明 `type`（`line`/`scatter`/`bar`）、实际 CSV/TSV/JSON `data_file`、`x.column`、`series[].column`、轴标题和证据。程序直接读取源文件；不得把编造或手工转录的观测值写入图数据。
 - 每个科学对象引用 `evidence_id`。证据项包含 `file`、逐字 `quote` 以及 `page`、`line`、`field` 或 `row` 定位。PDF 必须给出真实页码；文本 `line` 是物理行号；JSON 使用点分 `field` 或 1 基数组 `row`；CSV/TSV 的 `row` 是不含表头的 1 基数据行，可用 `column` 精确指定列表头。引用必须在所述位置逐字命中，不接受跨位置或仅改变空白后的近似命中。
 - 非标准契约字段通过 `contract_values` 提供，键名与 `output_contract` 完全一致。
 
@@ -30,6 +31,7 @@ python3 run.py --case /input/case.json --out /app/output --graph /app/work/graph
 | `figure.pdf` / `figure.png` | 真实矢量导出与 200 dpi 首屏预览 |
 | `graph.json` | 含布局、接口绝对坐标和管线路径的规范化中间表示 |
 | `parts.json` / `pipes.json` / `steps.json` / `route.json` | 可独立复用和修改的结构化数据 |
+| `data_mapping.json` | 图表源文件哈希、行列映射、每个点的源行号及原始/解析值 |
 | `steps.md` | 与图共享编号的操作正文 |
 | `element_map.json` | SVG 元素到科学对象及证据的映射 |
 | `evidence_report.json` | 逐条来源回查和输入文件 SHA-256 |
@@ -43,6 +45,8 @@ python3 run.py --case /input/case.json --out /app/output --graph /app/work/graph
 布局按非回流管路计算有向层级，显式位置优先。管路从接口绝对坐标发出，经外部短段进入 10 单位网格的 A* 正交路由；部件外扩为障碍物，已完成管路也会被保留为后续布线障碍。若首轮不能全部闭合，程序按原始顺序、特殊出口优先、长路径优先和逆序确定性重试，以闭合数、总长度和转弯数选择方案。所有最终路径逐段检查非正交、穿模、管间交叉/重叠、自交、断头及短于 8 单位的折线。无法布线的管路保留为空路径并记录失败，不生成装饰性替代线。
 
 SVG 按背景、管路、部件、步骤、路线、标签和图例分层。所有科学标签保留 `<text>`，字体量宽优先使用 Pillow 和真实字体文件，缺失时使用确定性的 Unicode 宽度估计。导出依次尝试 CairoSVG、rsvg-convert、LibreOffice、PyMuPDF；PNG 优先由 PDF 以 200 dpi 渲染。每次尝试均写入 `export_report.json`。
+
+图表路径仅在声明 `charts` 时触发。数值 x 的线图默认稳定排序，散点不连线，柱状图使用零基线；所有选中行必须映射为有限数值，缺失列、非数值或源文件哈希变化会使检查失败，不静默丢点。
 
 ## 源文件编辑
 
