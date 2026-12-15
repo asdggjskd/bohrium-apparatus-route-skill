@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from lib.caseio import find_graph, load_case  # noqa: E402
+from lib.chart import render_charts, verify_charts  # noqa: E402
 from lib.evidence import verify_evidence  # noqa: E402
 from lib.export import export_figure  # noqa: E402
 from lib.fonts import check_coverage, discover_font  # noqa: E402
@@ -28,9 +29,10 @@ from lib.verify import verify_edit, verify_graph, write_verification  # noqa: E4
 FILE_ALIASES = {
     "editable_source": "figure.svg", "source_file": "figure.svg",
     "figure": "figure.svg", "figure_svg": "figure.svg", "svg": "figure.svg", "diagram": "figure.svg",
-    "apparatus_diagram": "figure.svg", "technical_route": "figure.svg",
+    "apparatus_diagram": "figure.svg", "technical_route": "figure.svg", "chart": "figure.svg", "chart_svg": "figure.svg",
     "pdf": "figure.pdf", "figure_pdf": "figure.pdf", "png": "figure.png", "figure_png": "figure.png",
     "parts": "parts.json", "pipes": "pipes.json", "steps": "steps.json", "route": "route.json",
+    "data_mapping": "data_mapping.json", "chart_data": "data_mapping.json",
 }
 
 
@@ -109,6 +111,15 @@ def prepare_graph(raw: dict[str, Any]) -> dict[str, Any]:
     for dependency in (graph.get("route") or {}).get("dependencies") or []:
         if isinstance(dependency, dict):
             attach(dependency)
+    for chart in (graph.get("charts") or []) if isinstance(graph.get("charts"), list) else []:
+        if not isinstance(chart, dict):
+            continue
+        attach(chart)
+        for series in chart.get("series") or []:
+            if isinstance(series, dict):
+                if not series.get("evidence_id") and chart.get("evidence_id"):
+                    series["evidence_id"] = chart["evidence_id"]
+                attach(series)
     return graph
 
 
@@ -134,7 +145,7 @@ def current_file(name: str, result: dict[str, Any], out: Path) -> str | None:
         return name
     if name in ("figure.pdf", "figure.png") and name in (artifact.get("exports") or []):
         return name
-    if name in ("parts.json", "pipes.json", "steps.json", "route.json"):
+    if name in ("parts.json", "pipes.json", "steps.json", "route.json", "data_mapping.json"):
         return name if name in (result.get("data_files") or []) else None
     return None
 
@@ -268,6 +279,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         graph = prepare_graph(raw_graph)
         graph["case_id"] = data["case_id"]
+        graph["_base_dir"] = str(data["base_dir"])
         brief = {"case_id": data["case_id"], "task_file": str(data["task_path"]) if data["task_path"] else None,
                  "contract_fields": data["contract_keys"], "canvas": graph.get("canvas") or {},
                  "language": graph.get("language") or "source", "exports": ["figure.svg", "figure.pdf", "figure.png"],
@@ -294,6 +306,21 @@ def main(argv: list[str] | None = None) -> int:
                                     for change in edit_report.get("changes", [])]
             result["main_result"] = {"editable_figure": "figure.svg", "edit_report": "edit_report.json",
                                      "applied_edits": edit_report.get("applied", 0)}
+        elif graph.get("charts"):
+            normalized = render_charts(graph, out, font, style)
+            export = export_figure(out / "figure.svg", out)
+            checks = verify_charts(normalized, export, evidence_report, out)
+            result["render_record"] = normalized.get("render_record")
+            result["data_files"] = ["data_mapping.json"]
+            result["main_result"] = {"editable_figure": "figure.svg", "graph": "graph.json",
+                                     "data_mapping": "data_mapping.json",
+                                     "charts": len(normalized.get("charts") or []),
+                                     "series": sum(len(chart.get("series") or []) for chart in normalized.get("charts") or []),
+                                     "source_rows": sum(int(chart.get("rows_read") or 0) for chart in normalized.get("charts") or [])}
+            result["change_log"] = as_records(graph.get("change_log"), "change") + [
+                {"file": "figure.svg", "change": "Generated editable line/scatter/bar charts from declared external source-data columns.",
+                 "reason": "Every point is linked to its source row and raw value; no observations are invented or fitted."}
+            ]
         else:
             if not graph.get("parts") and not (graph.get("route") or {}).get("phases"):
                 result["missing_information"].append({"field": "graph.parts|graph.route.phases", "blocking": True, "reason": "No scientific entities or route phases were supplied; rendering an empty figure would be misleading."})
